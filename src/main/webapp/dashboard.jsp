@@ -2,6 +2,7 @@
 <%@ page import="com.banking.online_banking.model.User" %>
 <%@ page import="com.banking.online_banking.model.Account" %>
 <%@ page import="com.banking.online_banking.dao.AccountDAO" %>
+<%@ page import="java.sql.*" %>
 <%
     User user = (User) session.getAttribute("user");
     if (user == null) {
@@ -14,51 +15,40 @@
     String msg = request.getParameter("msg");
 %>
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard - Online Banking</title>
-    <style>
-        body { font-family: Segoe UI, Tahoma, sans-serif; background-color: #f4f6f9; margin: 0; padding: 40px; }
-        .container { max-width: 650px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
-        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
-        .header h2 { margin: 0; color: #222; }
-        .logout-btn { background: #dc3545; color: #fff; text-decoration: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; }
-        .card { background: #eaf2fd; border-left: 5px solid #0056b3; padding: 18px 20px; border-radius: 4px; margin-bottom: 25px; }
-        .card p { margin: 6px 0; font-size: 16px; color: #333; }
-        .balance { font-size: 22px; font-weight: bold; color: #0056b3; }
-        .form-box { border: 1px solid #e1e4e8; padding: 20px; border-radius: 6px; }
-        .form-box h3 { margin-top: 0; margin-bottom: 15px; color: #333; }
-        .form-group { margin-bottom: 15px; }
-        label { display: block; margin-bottom: 6px; font-size: 14px; color: #555; }
-        input[type="text"], input[type="number"] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 15px; }
-        .btn-submit { background: #28a745; color: #fff; border: none; padding: 10px 20px; border-radius: 4px; font-size: 15px; font-weight: bold; cursor: pointer; }
-        .alert-error { color: #dc3545; margin-bottom: 15px; font-weight: bold; }
-        .alert-success { color: #28a745; margin-bottom: 15px; font-weight: bold; }
-    </style>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/style.css">
 </head>
 <body>
 
 <div class="container">
-    <div class="header">
+    <div class="navbar">
         <h2>Welcome, <%= user.getUsername() %>!</h2>
-        <a href="login.jsp" class="logout-btn">Logout</a>
+        <a href="login.jsp" class="btn-logout">Logout</a>
     </div>
 
-    <% if (error != null) { %>
-        <div class="alert-error"><%= error %></div>
-    <% } %>
-    <% if (msg != null) { %>
-        <div class="alert-success"><%= msg %></div>
-    <% } %>
+    <div class="content">
+        <% if (error != null) { %>
+            <div class="alert-error"><%= error %></div>
+        <% } %>
+        <% if (msg != null) { %>
+            <div class="alert-success"><%= msg %></div>
+        <% } %>
 
-    <div class="card">
-        <p><strong>Account Number:</strong> <%= account != null ? account.getAccountNumber() : "N/A" %></p>
-        <p class="balance">Available Balance: $<%= account != null ? account.getBalance() : "0.00" %></p>
-    </div>
+        <div class="balance-card">
+            <div>
+                <div class="balance-label">Available Balance</div>
+                <div class="balance-amount">$<%= account != null ? account.getBalance() : "0.00" %></div>
+            </div>
+            <div class="acc-badge">
+                Account: <%= account != null ? account.getAccountNumber() : "N/A" %>
+            </div>
+        </div>
 
-    <div class="form-box">
-        <h3>Send Money (Fund Transfer)</h3>
+        <h3 class="section-title">Send Money (Fund Transfer)</h3>
         <form action="transfer" method="post">
             <input type="hidden" name="fromAccount" value="<%= account != null ? account.getAccountNumber() : "" %>">
 
@@ -72,8 +62,68 @@
                 <input type="number" step="0.01" name="amount" placeholder="0.00" required>
             </div>
 
-            <button type="submit" class="btn-submit">Transfer Funds</button>
+            <button type="submit" class="btn-primary">Transfer Funds</button>
         </form>
+
+        <div class="ledger-wrapper">
+            <h3 class="section-title">Recent Transaction Mini-Statement</h3>
+            <table class="ledger-table">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th>Amount</th>
+                        <th>Details</th>
+                        <th>Timestamp</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <%
+                        String currentAccId = (account != null) ? account.getId() : null;
+                        if (currentAccId != null) {
+                            String sql = "SELECT type, amount, description, timestamp FROM transactions " +
+                                         "WHERE source_account_id = ? OR target_account_id = ? " +
+                                         "ORDER BY timestamp DESC LIMIT 5";
+                            try {
+                                Class.forName("com.mysql.cj.jdbc.Driver");
+                                try (Connection histConn = DriverManager.getConnection(
+                                        "jdbc:mysql://localhost:3306/banking_db", "root", "@Lordhanuman1");
+                                     PreparedStatement ps = histConn.prepareStatement(sql)) {
+                                    ps.setString(1, currentAccId);
+                                    ps.setString(2, currentAccId);
+                                    try (ResultSet rs = ps.executeQuery()) {
+                                        boolean hasRows = false;
+                                        while (rs.next()) {
+                                            hasRows = true;
+                    %>
+                    <tr>
+                        <td><span class="badge-transfer"><%= rs.getString("type") %></span></td>
+                        <td><strong>$<%= rs.getBigDecimal("amount") %></strong></td>
+                        <td><%= rs.getString("description") %></td>
+                        <td><%= rs.getTimestamp("timestamp") %></td>
+                    </tr>
+                    <%
+                                        }
+                                        if (!hasRows) {
+                    %>
+                    <tr>
+                        <td colspan="4" style="text-align:center; color:#64748b;">No recent transactions recorded.</td>
+                    </tr>
+                    <%
+                                        }
+                                    }
+                                }
+                            } catch (Exception ex) {
+                    %>
+                    <tr>
+                        <td colspan="4" style="color:#dc2626;">Error loading transactions: <%= ex.getMessage() %></td>
+                    </tr>
+                    <%
+                            }
+                        }
+                    %>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 

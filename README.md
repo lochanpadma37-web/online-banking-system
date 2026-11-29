@@ -1,53 +1,23 @@
-# Secure Online Banking System
+# Online Banking System (Java EE)
 
-A full-stack Java EE web application engineered with an MVC architectural pattern, robust JDBC persistence, and enterprise-grade security protocols.
+A full-stack web-based banking application built using **Java Servlets, JSP, JDBC, and MySQL** on **Apache Tomcat**. It supports user registration, session-protected authentication, real-time balance tracking, ACID-compliant fund transfers, and an embedded browser mini-statement.
 
-## Tech Stack & Runtime Environment
-- **Language & Runtime:** Java (JDK 17+)
-- **Application Server:** Apache Tomcat 9.0 (Embedded)
-- **Database:** MySQL 8.0+
-- **Build System:** Apache Maven
-- **Presentation Layer:** JSP, CSS3, HTML5
-- **Security:** BCrypt Hashing, Session Management, Parameterized SQL Queries
+---
 
-## Architecture & Design (MVC Pattern)
-- **Model:** `User.java`, `Account.java`, `Transaction.java` (Domain data transfer objects).
-- **View:** `register.jsp`, `login.jsp`, `dashboard.jsp` (Dynamic rendering layer).
-- **Controller:** `RegisterServlet`, `LoginServlet`, `TransferServlet`, `LogoutServlet` (HTTP request orchestration).
-- **Data Access:** `UserDAO`, `AccountDAO`, `DBUtil` (ACID transaction management and JDBC abstraction).
+## Key Technical Highlights
+- **ACID Transaction Management:** Manual JDBC transaction boundaries (`conn.setAutoCommit(false)`, `conn.commit()`, `conn.rollback()`) ensure atomic debit and credit operations with zero partial updates.
+- **Currency Precision:** Strictly uses `java.math.BigDecimal` for all monetary balances and transfers to prevent IEEE 754 floating-point rounding errors.
+- **SQL Injection Defense:** All database queries use parameterized `PreparedStatement` bindings.
+- **Session Security:** Uses `HttpSession` state tracking to block unauthenticated access to account dashboards and transfer endpoints.
+- **Live Mini-Statement:** Queries recent `TRANSFER` ledger entries directly onto the user dashboard.
 
-## Database Schema (`schema.sql`)
-```sql
-CREATE DATABASE IF NOT EXISTS banking_db;
-USE banking_db;
+---
 
-CREATE TABLE users (
-    id VARCHAR(36) PRIMARY KEY,
-    username VARCHAR(50) UNIQUE NOT NULL,
-    email VARCHAR(100) UNIQUE NOT NULL,
-    password_hash VARCHAR(255) NOT NULL,
-    role VARCHAR(20) DEFAULT 'ROLE_CUSTOMER',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE accounts (
-    id VARCHAR(36) PRIMARY KEY,
-    account_number VARCHAR(20) UNIQUE NOT NULL,
-    balance DECIMAL(15,2) NOT NULL DEFAULT 1000.00,
-    account_type VARCHAR(20) DEFAULT 'SAVINGS',
-    user_id VARCHAR(36) NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-);
-
-CREATE TABLE transactions (
-    id VARCHAR(36) PRIMARY KEY,
-    amount DECIMAL(15,2) NOT NULL,
-    type VARCHAR(20) NOT NULL,
-    source_account_id VARCHAR(36),
-    target_account_id VARCHAR(36),
-    description VARCHAR(255),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (source_account_id) REFERENCES accounts(id),
-    FOREIGN KEY (target_account_id) REFERENCES accounts(id)
-);
+## Project Structure
+```text
+online-banking-system/
+├── src/main/java/          # Servlet controllers, DAO classes, and JDBC utilities
+├── src/main/webapp/        # Responsive JSP views (login, register, dashboard) & CSS
+├── schema.sql              # MySQL database and table initialization script
+├── TESTING.md              # Executed QA test cases and verification matrix
+└── README.md               # Setup, configuration, and deployment guide
